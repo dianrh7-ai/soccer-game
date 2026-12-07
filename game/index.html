@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purr League — Mochi vs Kiko | Cat Soccer</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="brand">PURR LEAGUE <span>Cat Soccer Final</span></div>
+    <div class="scoreboard">
+      <span class="team mochi">MOCHI</span>
+      <span class="score" id="score-mochi">0</span>
+      <span class="dash">–</span>
+      <span class="score" id="score-kiko">0</span>
+      <span class="team kiko">KIKO</span>
+      <span class="clock" id="clock">02:00</span>
+    </div>
+    <div class="controls">
+      <button id="pause-btn" type="button">Pause</button>
+      <button id="sound-btn" type="button">Sound: On</button>
+    </div>
+  </header>
+
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"></canvas>
+    <div id="toast"></div>
+  </div>
+
+  <footer id="subhud">
+    <div class="stamina">
+      <span id="stamina-label">Stamina 100%</span>
+      <div class="stamina-bar"><div id="stamina-fill"></div></div>
+    </div>
+    <div id="controlled">You: Mochi (Striker)</div>
+    <div id="tip">Tip: WASD / Arrows — move your cat</div>
+  </footer>
+
+  <p id="howto">
+    Move with <b>WASD</b> or <b>Arrow keys</b> · <b>SPACE</b> pass to a team-mate or shoot at goal ·
+    <b>CLICK</b> a team-mate to switch control · <b>SHIFT</b> sprint (uses stamina) · <b>P</b> pause.
+    Two-minute match — most goals when the clock hits 00:00 wins. Fully offline, no network.
+  </p>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -7,6 +7,8 @@ export function createInput() {
     left: false,
     right: false,
     sprint: false,
+    // SPACE held to charge a shot (0..1); releasing SPACE fires the kick.
+    spaceHeld: false,
     kickQueued: false,
     switchQueued: false,
     pauseQueued: false,
@@ -50,7 +52,8 @@ export function attachInput(input, canvas, onFirstGesture) {
       return;
     }
     if (e.code === 'Space') {
-      input.kickQueued = true;
+      // Hold to charge the shot; the kick fires on release (see keyup).
+      input.spaceHeld = true;
       input.anyQueued = true;
       e.preventDefault();
     } else if (e.code === 'Enter') {
@@ -67,10 +70,16 @@ export function attachInput(input, canvas, onFirstGesture) {
   window.addEventListener('keyup', (e) => {
     const field = KEYMAP[e.code];
     if (field) input[field] = false;
+    if (e.code === 'Space') {
+      // Release fires the kick, charged by how long SPACE was held.
+      input.spaceHeld = false;
+      input.kickQueued = true;
+    }
   });
 
   window.addEventListener('blur', () => {
     input.up = input.down = input.left = input.right = input.sprint = false;
+    input.spaceHeld = false;
   });
 
   canvas.addEventListener('mousemove', (e) => {

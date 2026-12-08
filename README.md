@@ -12,14 +12,15 @@ The Purr League final: **Mochi** (orange) vs **Kiko** (grey-blue), 3 cats a side
 
 - **Pitch:** striped grass, halfway line, centre circle, penalty boxes and spots, two goals with nets, and a cheering crowd in the stands that jumps when the ball nears a goal and erupts on every goal.
 - **Play:** dribble, pass to a team-mate ahead, shoot hard — a shot visibly rises off the ground. Tackles can steal the ball. AI team-mates support, press, and guard their goal; AI opponents chase, shoot and pass.
-- **Depth:** stamina — sprinting drains it, and a tired cat runs slower. Passing, pressing, shooting and stamina reward shaping a move instead of chasing the ball.
+- **Depth:** stamina — sprinting drains it, and a tired cat runs slower; every cat shows a stamina bar above its head. Hold **SPACE** to charge a shot (the SHOT POWER meter fills) and release to fire it harder and higher. A dashed pass lane shows the team-mate a pass would find. Passing, pressing, shooting and stamina reward shaping a move instead of chasing the ball.
+- **Ball:** big and readable — a proper soccer ball with patches, a yellow halo and a flight trail, so it stays visible even on a small screenshot.
 - **Feel:** a pass travels, a shot rises, the crowd reacts, and every goal gets a "GOAL! Meow!" banner, a cheer and a kick-off reset.
 - **Sound:** all effects are synthesised with WebAudio (kick, pass, whistle, goal cheer) — no audio files, no network.
 
 ## How to play
 
 - **WASD / Arrow keys** — move your cat (marked with a white ring and arrow)
-- **SPACE** — pass to a team-mate ahead, or shoot at goal when no pass is on
+- **SPACE** — hold to charge a shot (SHOT POWER meter), release to pass to a team-mate ahead, or shoot at goal when no pass is on
 - **CLICK** a team-mate — switch control to them (or press **C** to cycle)
 - **SHIFT** — sprint (uses stamina)
 - **P** — pause
@@ -57,8 +58,8 @@ game/
     main.js             game loop, HUD updates, shot staging
 screenshots/
   1-start.jpg           title screen
-  2-play.jpg            mid-match, Mochi dribbling at 1-0
-  3-feature.jpg         GOAL! Meow! — ball in the net, crowd roaring
+  2-play.jpg            mid-match, Mochi dribbling at 1-0 — pass lane, SHOT POWER 65%, stamina bars
+  3-feature.jpg         GOAL! Meow! — rising shot into the net, trail behind the ball
   4-end.jpg             full time, 3-1 to Mochi
 vendor/
   makefun-game.ts       kit library, copied unchanged

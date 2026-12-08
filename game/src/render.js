@@ -3,9 +3,10 @@
 
 import {
   CANVAS_W, CANVAS_H, PITCH, GOAL_MOUTH, GOAL_DEPTH, TEAMS, CROWD_COLOURS,
+  BALL_RADIUS,
 } from './data.js';
 import { mulberry32, formatClock } from './random.js';
-import { PITCH_CX, PITCH_CY } from './world.js';
+import { PITCH_CX, PITCH_CY, passTarget } from './world.js';
 
 // Fixed crowd seats, generated once from a seed so every run looks the same.
 const CROWD = [];
@@ -187,37 +188,131 @@ function drawCat(ctx, p, team) {
   ctx.fillText(p.name, p.x + 1, p.y + r + 15);
   ctx.fillStyle = '#ffffff';
   ctx.fillText(p.name, p.x, p.y + r + 14);
+  // Stamina bar above the cat, so the system reads on the canvas itself.
+  const barW = 34;
+  const barH = 5;
+  const bx = p.x - barW / 2;
+  const byBar = p.y - r - 14;
+  ctx.fillStyle = 'rgba(15,23,42,0.8)';
+  ctx.fillRect(bx - 1, byBar - 1, barW + 2, barH + 2);
+  ctx.fillStyle = p.stamina < 25 ? '#ef4444' : p.stamina < 55 ? '#f59e0b' : '#22c55e';
+  ctx.fillRect(bx, byBar, barW * Math.max(0, p.stamina / 100), barH);
+  if (p.controlled) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx - 1, byBar - 1, barW + 2, barH + 2);
+  }
 }
 
 function drawBall(ctx, ball) {
+  // Flight trail: fading ghosts of where the ball has been.
+  const trail = ball.trail || [];
+  for (let i = 0; i < trail.length; i++) {
+    const t = trail[i];
+    const f = (i + 1) / trail.length;
+    ctx.fillStyle = 'rgba(255,255,255,' + (f * 0.35).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y - t.z, BALL_RADIUS * 0.55 * f + 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const shadowScale = 1 - Math.min(0.5, ball.z / 260);
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.beginPath();
-  ctx.ellipse(ball.x, ball.y + 4, 10 * shadowScale + 3, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(ball.x, ball.y + 4, BALL_RADIUS * shadowScale + 3, 5, 0, 0, Math.PI * 2);
   ctx.fill();
   const by = ball.y - ball.z;
-  const r = 9 + Math.min(3, ball.z / 90);
+  const r = BALL_RADIUS + Math.min(4, ball.z / 90);
+  // Yellow halo so the ball reads against the green even at contact-sheet size.
+  ctx.strokeStyle = 'rgba(253,230,138,0.9)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(ball.x, by, r + 4, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(ball.x, by, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#1f2937';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 3;
   ctx.stroke();
+  // Soccer-ball patches: centre pentagon plus five spots.
   ctx.fillStyle = '#1f2937';
   ctx.beginPath();
-  ctx.arc(ball.x, by, 3, 0, Math.PI * 2);
+  ctx.arc(ball.x, by, r * 0.28, 0, Math.PI * 2);
   ctx.fill();
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+    ctx.beginPath();
+    ctx.arc(ball.x + Math.cos(a) * r * 0.72, by + Math.sin(a) * r * 0.72, r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // Motion streak when the ball is fast.
   const speed = Math.hypot(ball.vx, ball.vy);
   if (speed > 320) {
     ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(ball.x, by);
-    ctx.lineTo(ball.x - (ball.vx / speed) * 34, by - (ball.vy / speed) * 34);
+    ctx.lineTo(ball.x - (ball.vx / speed) * 64, by - (ball.vy / speed) * 64);
     ctx.stroke();
   }
+}
+
+// Dashed pass lane from the ball to the team-mate a SPACE kick would find.
+function drawPassLane(ctx, state) {
+  const kicker = state.ball.owner;
+  if (!kicker) return;
+  const target = passTarget(state, kicker);
+  if (!target) return;
+  const x0 = state.ball.x;
+  const y0 = state.ball.y - state.ball.z;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(target.x, target.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const a = Math.atan2(target.y - y0, target.x - x0);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(target.x, target.y);
+  ctx.lineTo(target.x - Math.cos(a - 0.45) * 16, target.y - Math.sin(a - 0.45) * 16);
+  ctx.lineTo(target.x - Math.cos(a + 0.45) * 16, target.y - Math.sin(a + 0.45) * 16);
+  ctx.closePath();
+  ctx.fill();
+  // Pulsing ring on the team-mate who will receive the pass.
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(target.x, target.y, 24 + Math.sin(state.time * 6) * 3, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Charged-shot power meter above the ball, while SPACE is held.
+function drawShotPower(ctx, state) {
+  const charge = state.shotCharge || 0;
+  if (charge <= 0.05) return;
+  const ball = state.ball;
+  const w = 130;
+  const h = 14;
+  const x = ball.x - w / 2;
+  const y = ball.y - ball.z - 66;
+  ctx.fillStyle = 'rgba(15,23,42,0.85)';
+  ctx.beginPath();
+  ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 6);
+  ctx.fill();
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = charge < 0.5 ? '#22c55e' : charge < 0.85 ? '#f59e0b' : '#ef4444';
+  ctx.fillRect(x, y, w * charge, h);
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('SHOT POWER ' + Math.round(charge * 100) + '%', ball.x, y - 8);
 }
 
 function drawScoreStrip(ctx, state) {
@@ -274,7 +369,7 @@ function drawTitle(ctx, state) {
   ctx.font = '20px sans-serif';
   ctx.fillStyle = '#e2e8f0';
   ctx.fillText('3 v 3  •  2-minute match  •  Most goals wins', CANVAS_W / 2, 322);
-  ctx.fillText('WASD / Arrows — move   •   SPACE — pass / shoot   •   CLICK a team-mate — switch', CANVAS_W / 2, 360);
+  ctx.fillText('WASD / Arrows — move   •   SPACE hold — charge shot, release — pass / shoot   •   CLICK — switch team-mate', CANVAS_W / 2, 360);
   ctx.fillText('SHIFT — sprint (stamina)   •   P — pause', CANVAS_W / 2, 392);
   ctx.fillStyle = '#f59e0b';
   ctx.font = 'bold 28px sans-serif';
@@ -335,6 +430,24 @@ export function drawScene(ctx, state) {
   for (const p of sorted) drawCat(ctx, p, TEAMS[p.team]);
   drawBall(ctx, state.ball);
   drawScoreStrip(ctx, state);
+  // Visible depth: pass lane and charged-shot power while the controlled
+  // cat owns the ball, plus the SHOT! flash right after a shot.
+  if (
+    (state.phase === 'play' || state.phase === 'kickoff') &&
+    state.ball.owner && state.ball.owner.controlled
+  ) {
+    drawPassLane(ctx, state);
+    drawShotPower(ctx, state);
+  }
+  if (state.shotFlash > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, state.shotFlash);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.fillText('SHOT!', CANVAS_W / 2, 116);
+    ctx.restore();
+  }
 
   if (state.phase === 'title') drawTitle(ctx, state);
   if (state.phase === 'goal') {

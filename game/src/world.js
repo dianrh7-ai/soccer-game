@@ -30,7 +30,7 @@ export function createMatch(seed) {
     rng,
     seed: seed || 20261207,
     players: [],
-    ball: { x: PITCH_CX, y: PITCH_CY, z: 0, vx: 0, vy: 0, vz: 0, owner: null },
+    ball: { x: PITCH_CX, y: PITCH_CY, z: 0, vx: 0, vy: 0, vz: 0, owner: null, trail: [] },
     score: { mochi: 0, kiko: 0 },
     clock: MATCH_SECONDS,
     controlledIndex: 0,
@@ -41,6 +41,8 @@ export function createMatch(seed) {
     winner: null,
     events: [],
     time: 0,
+    shotCharge: 0, // 0..1: SPACE held while the controlled cat owns the ball
+    shotFlash: 0, // seconds left to show the SHOT! label after a shot
   };
   for (const teamId of ['mochi', 'kiko']) {
     const team = TEAMS[teamId];
@@ -94,6 +96,9 @@ function resetPositions(state, kickoffTeamId) {
   state.ball.vy = 0;
   state.ball.vz = 0;
   state.ball.owner = striker || null;
+  state.ball.trail = [];
+  state.shotCharge = 0;
+  state.shotFlash = 0;
   // The kickoff striker stands just behind the ball.
   if (striker) {
     striker.x = PITCH_CX - (kickoffTeamId === 'mochi' ? 26 : -26);
@@ -136,7 +141,7 @@ function nearestTeammateToBall(state, teamId) {
   return best;
 }
 
-function passTarget(state, kicker) {
+export function passTarget(state, kicker) {
   // Nearest team-mate roughly ahead of the kicker's facing direction.
   let best = null;
   let bestScore = Infinity;
@@ -157,6 +162,43 @@ function passTarget(state, kicker) {
   return best;
 }
 
+// passBall: a pass travels to the team-mate ahead — firm, flat, catchable.
+export function passBall(state, kicker, target) {
+  const ball = state.ball;
+  const tx = target.x + target.vx * 0.25;
+  const ty = target.y + target.vy * 0.25;
+  const a = angleTo(ball.x, ball.y, tx, ty);
+  ball.vx = Math.cos(a) * PASS_POWER;
+  ball.vy = Math.sin(a) * PASS_POWER;
+  ball.vz = 0;
+  ball.owner = null;
+  kicker.kickCooldown = KICK_COOLDOWN;
+  kicker.face = a;
+  state.shotCharge = 0;
+  state.events.push('pass');
+}
+
+// shootBall: a shot rises toward goal. A controlled player's shot is
+// charged by holding SPACE (shotCharge 0..1): harder and higher.
+export function shootBall(state, kicker) {
+  const ball = state.ball;
+  const gx = attackGoalX(kicker.team);
+  const gy = PITCH_CY + (state.rng() - 0.5) * (GOAL_MOUTH - 50);
+  const charge = kicker.controlled ? (state.shotCharge || 0) : 1;
+  const power = SHOT_POWER * (0.55 + 0.45 * charge);
+  const rise = SHOT_RISE * (0.4 + 0.6 * charge);
+  const a = angleTo(ball.x, ball.y, gx, gy);
+  ball.vx = Math.cos(a) * power;
+  ball.vy = Math.sin(a) * power;
+  ball.vz = rise;
+  ball.owner = null;
+  kicker.kickCooldown = KICK_COOLDOWN;
+  kicker.face = a;
+  state.shotCharge = 0;
+  state.shotFlash = 1.2;
+  state.events.push('shot');
+}
+
 export function kickBall(state, kicker) {
   if (kicker.kickCooldown > 0) return false;
   const ball = state.ball;
@@ -166,33 +208,11 @@ export function kickBall(state, kicker) {
 
   const target = passTarget(state, kicker);
   const gx = attackGoalX(kicker.team);
-  const gy = PITCH_CY + (state.rng() - 0.5) * (GOAL_MOUTH - 50);
-  let tx;
-  let ty;
-  let power;
-  let rise = 0;
-  let kind = 'pass';
-  if (target && distance(kicker.x, kicker.y, gx, gy) > 240) {
-    // Pass to the team-mate ahead.
-    tx = target.x + target.vx * 0.25;
-    ty = target.y + target.vy * 0.25;
-    power = PASS_POWER;
+  if (target && distance(kicker.x, kicker.y, gx, PITCH_CY) > 240) {
+    passBall(state, kicker, target);
   } else {
-    // Shoot at goal: hard, and rising.
-    tx = gx;
-    ty = gy;
-    power = SHOT_POWER;
-    rise = SHOT_RISE;
-    kind = 'shot';
+    shootBall(state, kicker);
   }
-  const a = angleTo(ball.x, ball.y, tx, ty);
-  ball.vx = Math.cos(a) * power;
-  ball.vy = Math.sin(a) * power;
-  ball.vz = rise;
-  ball.owner = null;
-  kicker.kickCooldown = KICK_COOLDOWN;
-  kicker.face = a;
-  state.events.push(kind === 'shot' ? 'shot' : 'pass');
   return true;
 }
 
@@ -302,6 +322,7 @@ function updateBall(state, dt) {
     ball.vy = o.vy * DRIBBLE_PULL;
     ball.z = 0;
     ball.vz = 0;
+    ball.trail.length = 0; // no flight trail while the ball is dribbled
 
     // A nearby opponent can steal it.
     for (const p of state.players) {
@@ -322,6 +343,9 @@ function updateBall(state, dt) {
   ball.x += ball.vx * dt;
   ball.y += ball.vy * dt;
   ball.z += ball.vz * dt;
+  // Remember the flight path so the renderer can draw a visible trail.
+  ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
+  if (ball.trail.length > 12) ball.trail.shift();
   if (ball.z > 0) ball.vz -= BALL_GRAVITY * dt;
   if (ball.z <= 0) {
     if (ball.vz < -140) {
@@ -414,6 +438,7 @@ function endMatch(state) {
 
 export function update(state, input, dt) {
   state.time += dt;
+  state.shotFlash = Math.max(0, (state.shotFlash || 0) - dt);
   state.crowdExcitement += (0.3 - state.crowdExcitement) * dt * 0.4;
   // Crowd perks up when the ball is near either goal.
   const nearGoal =
@@ -492,6 +517,14 @@ export function update(state, input, dt) {
         STAMINA_MAX,
         ctrl.stamina + STAMINA_REGEN_PER_SECOND * dt,
       );
+    }
+    // Charging a shot: holding SPACE while the controlled cat owns the
+    // ball builds shot power (0..1 in half a second); releasing SPACE
+    // fires the kick. Let go and the charge fades fast.
+    if (state.ball.owner === ctrl && input.spaceHeld) {
+      state.shotCharge = Math.min(1, (state.shotCharge || 0) + dt / 0.5);
+    } else if (!input.spaceHeld) {
+      state.shotCharge = Math.max(0, (state.shotCharge || 0) - dt * 2);
     }
     if (input.kickQueued) {
       kickBall(state, ctrl);

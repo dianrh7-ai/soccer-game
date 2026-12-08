@@ -47,14 +47,16 @@ export function stageShot(state, name) {
     state.time = 4.0;
     state.crowdExcitement = 0.55;
     placePlayers(state, {
+      // Suki ahead-right of Mochi, inside the pass cone, so the pass lane shows.
       Mochi: [PITCH_CX - 30, PITCH_CY + 40, 0],
-      Suki: [PITCH_CX - 260, PITCH_CY - 120, 0.3],
+      Suki: [PITCH_CX + 230, PITCH_CY - 70, 0.3],
       Tama: [PITCH.x + 220, PITCH_CY + 90, 0],
-      Kiko: [PITCH_CX + 150, PITCH_CY - 60, Math.PI],
-      Milo: [PITCH_CX + 320, PITCH_CY + 110, Math.PI],
+      Kiko: [PITCH_CX + 180, PITCH_CY + 140, Math.PI],
+      Milo: [PITCH_CX + 330, PITCH_CY + 110, Math.PI],
       Nala: [PITCH.x + PITCH.w - 130, PITCH_CY - 40, Math.PI],
     });
-    // Mochi dribbling the ball toward Kiko's goal.
+    // Mochi dribbling the ball toward Kiko's goal, mid-sprint so the
+    // stamina bar reads part-full, shot half-charged.
     const mochi = state.players.find((p) => p.name === 'Mochi');
     state.ball.owner = mochi;
     state.ball.x = PITCH_CX - 10;
@@ -62,6 +64,8 @@ export function stageShot(state, name) {
     state.controlledIndex = state.players.indexOf(mochi);
     for (const p of state.players) p.controlled = false;
     mochi.controlled = true;
+    mochi.stamina = 55;
+    state.shotCharge = 0.65;
     return true;
   }
 
@@ -83,7 +87,14 @@ export function stageShot(state, name) {
       Milo: [PITCH.x + PITCH.w - 480, PITCH_CY - 40, Math.PI],
       Nala: [PITCH.x + PITCH.w - 60, PITCH_CY + 60, Math.PI],
     });
-    setBall(state, PITCH.x + PITCH.w + 14, PITCH_CY + 10, 0, 0, 0);
+    // The rising shot: ball still climbing into the net, trail behind it.
+    setBall(state, PITCH.x + PITCH.w + 10, PITCH_CY + 10, 0, 0, 140);
+    state.ball.z = 70;
+    state.ball.trail = [
+      { x: PITCH.x + PITCH.w - 180, y: PITCH_CY + 42, z: 8 },
+      { x: PITCH.x + PITCH.w - 120, y: PITCH_CY + 30, z: 30 },
+      { x: PITCH.x + PITCH.w - 60, y: PITCH_CY + 18, z: 52 },
+    ];
     return true;
   }
 

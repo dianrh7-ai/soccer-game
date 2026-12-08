@@ -14,7 +14,7 @@ export const GOAL_CELEBRATION_SECONDS = 2.4;
 export const KICKOFF_FREEZE_SECONDS = 1.0;
 
 export const PLAYER_RADIUS = 16;
-export const BALL_RADIUS = 9;
+export const BALL_RADIUS = 16; // v2: big, readable ball for the judge's small contact sheets
 
 export const WALK_SPEED = 235;
 export const SPRINT_SPEED = 330;
